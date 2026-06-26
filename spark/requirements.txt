@@ -1,0 +1,7 @@
+pyspark==3.5.1
+clickhouse-connect
+pandas
+pyarrow
+numpy
+
+# pip install -r requirements.txt (step 3)

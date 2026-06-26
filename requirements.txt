@@ -1,0 +1,11 @@
+clickhouse-connect
+clickhouse-driver
+kafka-python
+matplotlib
+numpy
+pandas
+pyarrow
+python-dotenv
+scikit-learn
+streamlit
+xgboost

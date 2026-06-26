@@ -1,0 +1,177 @@
+# version: "3.9"
+
+services:
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper
+    hostname: zookeeper
+    restart: unless-stopped
+
+    ports:
+      - "2181:2181"
+
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper/data
+      - zookeeper_log:/var/lib/zookeeper/log
+
+    networks:
+      - backblaze-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka
+    hostname: kafka
+    restart: unless-stopped
+
+    depends_on:
+      - zookeeper
+
+    ports:
+      - "9092:9092"
+
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+
+    networks:
+      - backblaze-network
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+
+    restart: unless-stopped
+
+    depends_on:
+      - kafka
+
+    ports:
+      - "8082:8082"
+
+    environment:
+      DYNAMIC_CONFIG_ENABLED: "true"
+      KAFKA_CLUSTERS_0_NAME: Backblaze
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+
+    networks:
+      - backblaze-network
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3
+
+    container_name: clickhouse
+
+    hostname: clickhouse
+
+    restart: unless-stopped
+
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+
+    environment:
+      CLICKHOUSE_DB: backblaze
+      CLICKHOUSE_USER: admin
+      CLICKHOUSE_PASSWORD: admin123
+
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./clickhouse:/docker-entrypoint-initdb.d
+      - ./dataset:/dataset
+
+    networks:
+      - backblaze-network
+
+  spark-master:
+    image: bde2020/spark-master:3.0.0-hadoop3.2
+    container_name: spark-master
+    hostname: spark-master
+    user: "root"
+
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+
+    environment:
+      - INIT_DAEMON_STEP=setup_spark
+
+    volumes:
+      - ./:/opt/project
+      - ./dataset:/dataset
+
+    networks:
+      - backblaze-network
+
+  spark-worker:
+    image: bde2020/spark-worker:3.0.0-hadoop3.2
+    container_name: spark-worker
+    hostname: spark-worker
+    user: "root"
+
+    depends_on:
+      - spark-master
+
+    environment:
+      - SPARK_MASTER=spark://spark-master:7077
+      - SPARK_WORKER_CORES=2
+      - SPARK_WORKER_MEMORY=4g
+
+    volumes:
+      - ./:/opt/project
+      - ./dataset:/dataset
+
+    networks:
+      - backblaze-network
+
+  grafana:
+    image: grafana/grafana:latest
+
+    container_name: grafana
+
+    hostname: grafana
+
+    restart: unless-stopped
+
+    ports:
+      - "3000:3000"
+
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+
+    volumes:
+      - grafana_data:/var/lib/grafana
+
+    networks:
+      - backblaze-network
+
+volumes:
+
+  kafka_data:
+
+  clickhouse_data:
+
+  grafana_data:
+
+  zookeeper_data:
+
+  zookeeper_log:
+
+networks:
+
+  backblaze-network:
